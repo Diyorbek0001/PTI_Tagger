@@ -215,7 +215,7 @@ Automatic notification
 - A unit is not notified again within three days.
 - Automatic reminders are limited to two per week.
 - Reminders stop after the unit submits its weekly PTI.
-- Groups marked Inactive, Hometime, or Terminated are skipped.
+- Groups marked Inactive, Home, Hometime, or Terminated are skipped.
 
 Driver mention
 
@@ -291,6 +291,7 @@ replaced with a newly created bot, the reminder media must be uploaded again.
 If the stored Telegram group title contains any of these words, ignoring case:
 
   Inactive
+  Home (as a whole word; "Home time" and "Hometime" also count)
   Hometime
   Terminated
 
