@@ -9,6 +9,8 @@ import { telegramMessageLink } from '@/lib/telegram/message-link';
 import { clearReminderMedia, getReminderSettings, saveReminderSettings } from '@/services/reminder-settings';
 import { logAudit } from '@/services/audit';
 import { ptiTimeZone } from '@/lib/date-ranges';
+import { parseQuickCommand, splitByMentions } from './quick-commands';
+import { findQuickCommandForChat } from '@/services/quick-commands';
 export function createBot(token: string) {
   const bot = new Bot(token);
   const pendingAnnouncements = new Map<string, number>();
@@ -235,6 +237,19 @@ Placeholders:
     const {rows}=await db.query('update unit_registrations set telegram_chat_title=$2 where telegram_chat_id=$1 and is_active=true returning unit_id,driver_id', [String(ctx.chat.id), ctx.message.new_chat_title]);
     if(rows[0])await logAudit({actor:{type:'TELEGRAM_USER',id:String(ctx.from.id),displayName:ctx.from.username||ctx.from.first_name},action:'UNIT_UPDATED',entityType:'UNIT',entityId:rows[0].unit_id,unitId:rows[0].unit_id,driverId:rows[0].driver_id,description:`Telegram group renamed to ${ctx.message.new_chat_title}`});
     console.info('Registered Telegram group title updated:', { chatId: String(ctx.chat.id), title: ctx.message.new_chat_title });
+  });
+  // Custom commands from the Settings page (for example /fleet to tag a whole
+  // team). Registered after the built-in commands, so those always win.
+  bot.on('message:text', async (ctx, next) => {
+    if (ctx.chat.type !== 'group' && ctx.chat.type !== 'supergroup') return next();
+    const command = parseQuickCommand(ctx.message.text, ctx.me.username);
+    if (!command) return next();
+    const configured = await findQuickCommandForChat(String(ctx.chat.id), command);
+    if (!configured) return next();
+    const threadId = ctx.message.is_topic_message ? ctx.message.message_thread_id : undefined;
+    for (const part of splitByMentions(configured.response_text)) {
+      await ctx.api.sendMessage(ctx.chat.id, part, { message_thread_id: threadId, link_preview_options: { is_disabled: true } });
+    }
   });
   bot.catch(error => console.error('Telegram bot error:', error.error));
   return bot;
