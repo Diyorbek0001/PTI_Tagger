@@ -33,6 +33,10 @@ function shutdown(code = 0) {
   clearTimeout(botTimer);
   if (webProcess.exitCode === null) webProcess.kill('SIGTERM');
   if (botProcess?.exitCode === null) botProcess.kill('SIGTERM');
+  // Set the exit code up front: once both children are gone the process can
+  // end before the timer fires, and it must still report the failure so
+  // Railway's restart policy brings the service back.
+  process.exitCode = code;
   setTimeout(() => process.exit(code), 500).unref();
 }
 
